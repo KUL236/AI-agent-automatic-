@@ -11,7 +11,18 @@ export function siteUrl(): string {
   return u.replace(/\/+$/, "");
 }
 
-export const redirectUri = (provider: "google" | "instagram") => `${siteUrl()}/api/oauth/${provider}`;
+/**
+ * Redirect URL sent to the provider. It must match an "Authorized redirect URI" in Google Cloud exactly.
+ * GMAIL_REDIRECT_URI / YOUTUBE_REDIRECT_URI / GOOGLE_REDIRECT_URI override the default /api/oauth/google.
+ */
+export function redirectUri(target: "google" | "instagram" | Service): string {
+  if (target === "gmail" || target === "youtube") {
+    const own = env(target === "gmail" ? "GMAIL_REDIRECT_URI" : "YOUTUBE_REDIRECT_URI", false) || env("GOOGLE_REDIRECT_URI", false);
+    if (own) return own.replace(/\s+/g, "");
+    target = "google";
+  }
+  return `${siteUrl()}/api/oauth/${target}`;
+}
 export const providerOf = (s: Service): "google" | "instagram" => (s === "instagram" ? "instagram" : "google");
 
 /** Least-privilege scopes. Nothing here can delete mail or videos, or read direct messages. */
@@ -44,7 +55,7 @@ export function authUrl(service: Service, state: string): string {
     return `https://www.instagram.com/oauth/authorize?${p}`;
   }
   const p = new URLSearchParams({
-    client_id: env("GOOGLE_CLIENT_ID"), redirect_uri: redirectUri("google"), response_type: "code",
+    client_id: env("GOOGLE_CLIENT_ID"), redirect_uri: redirectUri(service), response_type: "code",
     scope: SCOPES[service].join(" "), access_type: "offline", prompt: "consent select_account",
     include_granted_scopes: "false", state,
   });
@@ -69,7 +80,7 @@ export async function finishGoogle(service: "gmail" | "youtube", code: string): 
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code, client_id: env("GOOGLE_CLIENT_ID"), client_secret: env("GOOGLE_CLIENT_SECRET"),
-      redirect_uri: redirectUri("google"), grant_type: "authorization_code",
+      redirect_uri: redirectUri(service), grant_type: "authorization_code",
     }),
     signal: AbortSignal.timeout(20_000),
   }), "Google sign-in");

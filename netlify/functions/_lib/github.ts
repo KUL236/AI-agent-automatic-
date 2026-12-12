@@ -2,7 +2,7 @@ import { env, envAny } from "./env.js";
 
 export async function dispatchWorker(taskId: string, needsBrowser: boolean, needsVideo = false): Promise<{ ok: boolean; error?: string }> {
   const owner = env("GITHUB_OWNER", false) || "KUL236";
-  const repo = env("GITHUB_REPO", false) || "autonmous-agent-";
+  const repo = env("GITHUB_REPO", false) || "AI-agent-automatic-";
   const workflow = env("GITHUB_WORKFLOW_FILE", false) || "run-task.yml";
   const ref = env("GITHUB_REF", false) || "main";
   try {
