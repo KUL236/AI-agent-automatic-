@@ -1,0 +1,18 @@
+{
+  "name": "agent-os",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p netlify/tsconfig.json",
+    "build:web": "npm --prefix web ci && npm --prefix web run build"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "@netlify/functions": "^2.8.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0"
+  }
+}

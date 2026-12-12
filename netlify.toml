@@ -1,0 +1,33 @@
+[build]
+  command = "npm run build:web"
+  publish = "web/dist"
+  functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # The Supabase URL and anon/publishable key are public by design and are bundled into the web app.
+  # The GitHub owner/repo/branch/workflow names are public identifiers (the repo is public) and are also
+  # used as fallbacks in netlify/functions/_lib/github.ts, so they must not be treated as secrets.
+  # GITHUB_DISPATCH_TOKEN is a real secret and stays scanned.
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,SUPABASE_ANON_KEY,SUPABASE_PUBLISHABLE_KEY,VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY,VITE_SUPABASE_PUBLISHABLE_KEY,GITHUB_OWNER,GITHUB_REPO,GITHUB_REF,GITHUB_WORKFLOW_FILE,SITE_URL,GOOGLE_CLIENT_ID,INSTAGRAM_APP_ID"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+[dev]
+  command = "npm --prefix web run dev"
+  targetPort = 5173
+  port = 8888
