@@ -1,0 +1,88 @@
+name: Run agent task
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: "Task UUID from Supabase"
+        required: true
+        type: string
+      needs_browser:
+        description: "Install Chromium for browser automation"
+        required: false
+        default: "false"
+        type: string
+      needs_video:
+        description: "Install ffmpeg and fonts for video creation"
+        required: false
+        default: "false"
+        type: string
+
+# One run per task at a time; a second dispatch waits instead of duplicating work.
+concurrency:
+  group: task-${{ inputs.task_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest        # Linux only: Windows runners burn free minutes 2x
+    timeout-minutes: 30           # hard stop, protects your free minutes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required Supabase secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [[ -z "$SUPABASE_URL" ]]; then
+            echo "::error::Add the SUPABASE_URL secret in repository Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          if [[ -z "$SUPABASE_SERVICE_ROLE_KEY" ]]; then
+            echo "::error::Add the SUPABASE_SERVICE_ROLE_KEY secret in repository Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: worker/requirements.txt
+
+      - name: Install Python packages
+        run: pip install -r worker/requirements.txt
+
+      - name: Cache Playwright browsers
+        if: inputs.needs_browser == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('worker/requirements.txt') }}
+
+      - name: Install Chromium
+        if: inputs.needs_browser == 'true'
+        run: python -m playwright install --with-deps chromium
+
+      - name: Install ffmpeg and fonts (video tasks)
+        if: inputs.needs_video == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-noto-core libraqm0
+
+      - name: Run the agent
+        working-directory: worker
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          # This repository is public: keep private content (emails, captions...) out of the public Actions log.
+          AGENT_LOG_STDOUT: minimal
+        run: python -m agent.main --task-id "${{ inputs.task_id }}"
